@@ -1,0 +1,24 @@
+{
+  "command": "baseline",
+  "stage": 2,
+  "quarters": [
+    {
+      "seed": 1,
+      "profile": null,
+      "start_loss": 86292676,
+      "seconds": 9.7
+    },
+    {
+      "seed": 2,
+      "profile": null,
+      "start_loss": 33545621,
+      "seconds": 7.7
+    },
+    {
+      "seed": 3,
+      "profile": null,
+      "start_loss": 54541659,
+      "seconds": 9.6
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "command": "baseline",
+  "stage": 4,
+  "quarters": [
+    {
+      "seed": 1,
+      "profile": "standard",
+      "start_loss": 266019955,
+      "seconds": 81.4
+    },
+    {
+      "seed": 2,
+      "profile": "shared",
+      "start_loss": 320206005,
+      "seconds": 121.4
+    },
+    {
+      "seed": 3,
+      "profile": "staggered",
+      "start_loss": 256956060,
+      "seconds": 84.5
+    },
+    {
+      "seed": 4,
+      "profile": "interrupted",
+      "start_loss": 343349515,
+      "seconds": 103.7
+    }
+  ]
+}
