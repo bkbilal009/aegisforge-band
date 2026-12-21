@@ -347,7 +347,13 @@ def get_deployment(deployment_id: str, authorization: Optional[str] = Header(Non
         raise HTTPException(status_code=404, detail={"error": {"code": "not_found", "message": "Deployment not found"}})
     if role not in {"ops", "scanner", "feed"} and dep["team_id"] != role:
         raise HTTPException(status_code=404, detail={"error": {"code": "not_found", "message": "Deployment not found"}})
-    return {"deployment": dep}
+    pkgs = dep.get("packages") or {}
+    if isinstance(pkgs, dict):
+        pkg_list = [{"package": k, "version": v} for k, v in sorted(pkgs.items())]
+    else:
+        pkg_list = list(pkgs)
+    out = {**dep, "packages": pkg_list}
+    return {"deployment": out}
 
 
 @app.post("/deployments/{deployment_id}/changes")
