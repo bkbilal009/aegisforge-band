@@ -427,7 +427,10 @@ async def create_plan(
     slots = int(body.get("slots", 0))
     check_stale_time(day)
 
-    exposures = compute_exposures()
+    exposures = [
+        e for e in compute_exposures()
+        if (day % 7) in (STATE["deployments"].get(e["deployment_id"], {}).get("windows") or [])
+    ]
     upgrades = []
     for exp in exposures[:slots]:
         pkg = exp["package"]
