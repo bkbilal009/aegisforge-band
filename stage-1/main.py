@@ -141,6 +141,7 @@ def compute_exposures() -> List[Dict[str, Any]]:
                         "fix_by": fix_by,
                         "risk": dep["criticality"] * sev * mult,
                     })
+    exposures.sort(key=lambda e: (e["deployment_id"], e["advisory_id"], e["package"]))
     return exposures
 
 
