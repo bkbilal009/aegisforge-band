@@ -21,7 +21,6 @@ STATE: Dict[str, Any] = {
 }
 
 VERSION_REGEX = re.compile(r"^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$")
-ID_REGEX = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
 
 def err_resp(status_code: int, code: str, message: str) -> JSONResponse:
@@ -106,6 +105,7 @@ def save_idempotency(caller: str, idem_key: Optional[str], body: dict, path: str
 
 def compute_exposures() -> List[Dict[str, Any]]:
     exposures = []
+    current_day = STATE["highest_day"]
     for did, dep in STATE["deployments"].items():
         pkgs = dep.get("packages") or []
         if isinstance(pkgs, dict):
@@ -120,9 +120,12 @@ def compute_exposures() -> List[Dict[str, Any]]:
                 if adv.get("package") != pkg:
                     continue
                 if version_in_advisory_ranges(ver, adv.get("ranges", [])):
-                    opened_day = adv.get("day", STATE["highest_day"])
+                    opened_day = adv.get("day", current_day)
                     sev = int(adv.get("severity", 50))
                     exploited = bool(adv.get("exploited", False))
+                    fix_by = get_fix_by(opened_day, sev)
+                    overdue = current_day > fix_by
+                    mult = 10 if exploited else 1
                     exposures.append({
                         "id": f"{did}:{pkg}:{adv_id}",
                         "deployment_id": did,
@@ -132,10 +135,11 @@ def compute_exposures() -> List[Dict[str, Any]]:
                         "advisory_id": adv_id,
                         "severity": sev,
                         "exploited": exploited,
+                        "overdue": overdue,
                         "criticality": dep["criticality"],
                         "opened_day": opened_day,
-                        "fix_by": get_fix_by(opened_day, sev),
-                        "risk": dep["criticality"] * sev * (2 if exploited else 1),
+                        "fix_by": fix_by,
+                        "risk": dep["criticality"] * sev * mult,
                     })
     return exposures
 
@@ -171,10 +175,8 @@ async def test_reset(request: Request):
     STATE["highest_day"] = 0
     STATE["idempotency_store"] = {}
 
-    team_ids = set()
     for t in teams:
         tid = t["team_id"]
-        team_ids.add(tid)
         STATE["teams"][tid] = {"team_id": tid, "token": t["token"]}
         STATE["tokens"][t["token"]] = tid
 
@@ -301,7 +303,7 @@ def get_advisory(advisory_id: str, authorization: Optional[str] = Header(None)):
     return {"advisory": adv}
 
 
-@app.post("/deployments/{deployment_id}/scans", status_code=201)
+@app.post("/deployments/{deployment_id}/scans", status_code=200)
 async def create_scan(
     deployment_id: str,
     request: Request,
@@ -332,8 +334,8 @@ async def create_scan(
     STATE["scans"].append({"deployment_id": deployment_id, "day": day, "packages": dict(dep["packages"])})
 
     payload = {"scan": {"deployment_id": deployment_id, "day": day, "packages": dep["packages"]}}
-    save_idempotency(token, idempotency_key, body, path, 201, payload)
-    return JSONResponse(status_code=201, content=payload)
+    save_idempotency(token, idempotency_key, body, path, 200, payload)
+    return JSONResponse(status_code=200, content=payload)
 
 
 @app.get("/deployments/{deployment_id}")
@@ -428,7 +430,6 @@ async def create_plan(
     exposures = compute_exposures()
     upgrades = []
     for exp in exposures[:slots]:
-        dep = STATE["deployments"][exp["deployment_id"]]
         pkg = exp["package"]
         adv = STATE["advisories"][exp["advisory_id"]]
         fixed_ver = None
@@ -436,12 +437,10 @@ async def create_plan(
             if rng.get("fixed"):
                 fixed_ver = rng["fixed"]
                 break
-        if fixed_ver:
-            dep["packages"][pkg] = fixed_ver
         upgrades.append({
             "deployment_id": exp["deployment_id"],
             "package": pkg,
-            "to": fixed_ver,
+            "version": fixed_ver,
         })
 
     plan = {"day": day, "slots": slots, "upgrades": upgrades}
@@ -471,8 +470,11 @@ def get_summary(authorization: Optional[str] = Header(None)):
     require_role(role, {"ops", "feed", "scanner"})
     exposures = compute_exposures()
     total_risk = sum(e["risk"] for e in exposures)
+    exploited_open = sum(1 for e in exposures if e["exploited"])
     return {
+        "day": STATE["highest_day"],
         "open_exposures": len(exposures),
+        "exploited_open": exploited_open,
         "risk": total_risk,
         "deployments": len(STATE["deployments"]),
         "advisories": len(STATE["advisories"]),
