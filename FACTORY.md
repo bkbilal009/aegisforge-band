@@ -54,11 +54,41 @@ Three seats keep the number of full-specification transfers small. The trade-off
    For toy practice use `--track toy`. Check the claimed stage and current and earlier suite results. The harness may probe whether the current build already implements the next stage. That probe can fail by design. Preserve logs outside the repository. A stage claim alone cannot establish compliance with untested clauses.
 4. **Repair or freeze.** Judge returns a failure to Builder with the hash, clause, input, command, expected and actual results. Builder commits the root fix and regression test. Judge repeats the original replay and full checks on the new hash. A verdict for an older candidate cannot release the new one. Lead records a matching acceptance before opening the next specification. A persistent blocker ends the stage with evidence and the last verified hash.
 
+## Design choices and what they cost
+
+| Choice | Why | Cost or risk |
+| --- | --- | --- |
+| Three seats | Fewer full-specification handoffs and less duplicate model input. | Judge predicts and verifies, so there is less separation than with a dedicated prediction seat. A five-seat variant was written but has no recorded rehearsal, so this choice rests on reasoning and not on a measured comparison. |
+| Prediction before assignment | Shows that a check was designed before any code existed. | One extra model turn per stage, and Builder waits for it. |
+| Verdict tied to one full hash | An approval cannot carry over to code nobody reviewed. | Every repair needs a fresh clean build and full check. |
+| One heavy check at a time | Parallel checks compete for CPU and can cause false timeouts. | Checks queue behind Judge. |
+| `gemini-3.5-flash-lite` at low effort | In setup, replies took about 6 seconds, against about a minute on the larger 3.8 Flash model. | We chose it for speed and access. We did not compare the quality of its code. |
+
 ## Evidence, time and cost
 
-**Rehearsal status.** Before this revision, the three-seat host confirmed reciprocal Lead–Builder and Lead–Judge messages and a write from Windows into the WSL checkout. The first toy handoff hit a provider input limit of 250,000 tokens per minute. That figure is a rate ceiling. Builder's result was still unverified at that point. To limit duplicate input, these mandates ask seats to acknowledge complete handoffs, resend only missing parts and avoid concurrent retries. A quota error cannot count as a passing check.
+**Rehearsal.** These are the team's setup and practice observations. They are not results for the judged service.
 
-**Judged run.** No final room export or provider accounting is available for this configuration yet. Delivery time, spend and accepted stages remain unmeasured. After the final report, choose **Open in Band → Download → Download full session** and save the unfiltered export as `room.json`. Measure elapsed time between the first and last seat messages, including waits. Record the verified stage and full hash, the prediction and replay timestamps, and any rejected hash, observed defect and verified repair. If review found no defect, report that outcome.
+| Tried | Outcome | What we did |
+| --- | --- | --- |
+| Direct messages between seats | Lead–Builder and Lead–Judge both replied in each direction. | Kept as a check before every run. |
+| Windows seats with the repository in WSL | A seat wrote a test file into the WSL checkout. | Documented both path forms in the setup above. |
+| Three seats on a free-tier key | **Failed.** The first toy handoff hit the provider's limit of 250,000 input tokens per minute. Builder's result was unverified at that point. | Mandates now ask seats to acknowledge complete handoffs, resend only missing parts and avoid concurrent retries. We have not shown that this keeps a full run under the limit. |
+| Isolated check of a fresh-clone toy stage 1 | All 8 checks passed with no network, 2 CPUs and 3 GiB, using Docker in a temporary Linux VM. | Confirms that the checking environment works. It says nothing about the judged stages. |
+
+No rehearsal token total or elapsed time was saved, so none is reported. The limit above is a rate ceiling and not a usage figure.
+
+**Judged run.** No final room export or provider accounting is available yet. Every value below is unmeasured until it can be read from the named source.
+
+| Measure | Result | Source |
+| --- | --- | --- |
+| Delivery time, first to last seat message, waits included | Not measured | `room.json` |
+| Tokens per model | Not measured | Provider dashboard, or `usage.json` for Claude Code and Codex |
+| Actual spend | Not measured | Provider billing page |
+| Accepted stages and full hashes | None recorded | `room.json` and Git history |
+| Predictions confirmed or refuted by replay | None recorded | `room.json` |
+| Rejections and verified repairs | None recorded | `room.json` and Git history |
+
+To fill it in, choose **Open in Band → Download → Download full session** after the final report and save the unfiltered export as `room.json`. If review found no defect, report that outcome.
 
 From the activated kit, run `python -m harness usage "$(dirname "$KIT")" --out "$RESULT/usage.json"` on the run host. Review counted sessions and exclude unrelated ones with `--exclude`. The collector reads Claude Code and Codex logs. For OpenCode, preserve the genuine output even if it lists no sessions. For every model, record seat time or token counts from the room or provider, and the actual spend shown by the provider. Keep rehearsal usage separate. An empty collector result cannot establish zero cost.
 
