@@ -481,9 +481,11 @@ def get_summary(authorization: Optional[str] = Header(None)):
     exposures = compute_exposures()
     total_risk = sum(e["risk"] for e in exposures)
     exploited_open = sum(1 for e in exposures if e["exploited"])
+    overdue_count = sum(1 for e in exposures if e["overdue"])
     return {
         "day": STATE["highest_day"],
         "open_exposures": len(exposures),
+        "overdue": overdue_count,
         "exploited_open": exploited_open,
         "risk": total_risk,
         "deployments": len(STATE["deployments"]),
