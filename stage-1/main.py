@@ -251,13 +251,16 @@ async def create_advisory(
 
     check_stale_time(body.get("day"))
     adv_id = body["advisory_id"] if "advisory_id" in body else body["id"]
+    adv_day = body.get("day", STATE["highest_day"])
     adv = {
         "id": adv_id,
         "advisory_id": adv_id,
         "package": body["package"],
         "ranges": body.get("ranges", []),
         "severity": int(body.get("severity", 50)),
-        "day": body.get("day", STATE["highest_day"]),
+        "likelihood": int(body.get("likelihood", 100)),
+        "day": adv_day,
+        "published_day": adv_day,
         "exploited": bool(body.get("exploited", False)),
         "exploited_day": None,
     }
